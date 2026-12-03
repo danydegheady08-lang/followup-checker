@@ -1,0 +1,8 @@
+{
+  "name": "followup-checker",
+  "version": "0.1.0",
+  "description": "Flags anything a follow-up email states that the call notes never gave. Offline, no API key.",
+  "main": "checker.js",
+  "scripts": { "test": "node --test" },
+  "license": "MIT"
+}

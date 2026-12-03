@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Follow-up Checker</title>
+<meta name="description" content="Paste your call notes and the follow-up email. See every number, currency, name or date the email states that the notes never gave. Runs in your browser; nothing is sent anywhere.">
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1b1f24; --muted: #5a6370; --line: #d9dde3;
+    --accent: #0b5cad; --error: #b42318; --warn: #a15c07; --info: #5a6370; --ok: #157f3c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181c; --panel: #1d2127; --ink: #e8eaed; --muted: #9aa3ad; --line: #2f353d;
+            --accent: #6aa8ec; --error: #f08a7e; --warn: #e9b35c; --info: #9aa3ad; --ok: #6cc58b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 24px; max-width: 680px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  textarea, input { width: 100%; background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 12px; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  textarea { min-height: 240px; resize: vertical; }
+  .row { display: flex; gap: 12px; align-items: end; margin: 16px 0; flex-wrap: wrap; }
+  .row input { width: 180px; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 11px 18px; font-weight: 600; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  #result { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; display: none; }
+  .score { font-size: 32px; font-weight: 700; }
+  ul.flags { list-style: none; padding: 0; margin: 12px 0 0; }
+  ul.flags li { padding: 10px 0; border-top: 1px solid var(--line); }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-right: 8px; }
+  .error .tag { color: var(--error); } .warning .tag { color: var(--warn); } .info .tag { color: var(--info); }
+  .clean { color: var(--ok); font-weight: 600; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 32px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Follow-up Checker</h1>
+  <p class="lead">Paste the notes you typed after a call and the follow-up email you're about to send. The checker flags anything the email states that the notes never gave: numbers, currencies, names, dates that don't match their weekday, and guesses written as facts. It runs in your browser. Nothing is sent anywhere.</p>
+
+  <div class="grid">
+    <div>
+      <label for="notes">Call notes</label>
+      <textarea id="notes" placeholder="Call with Lotte, 1 Dec. Wants min base 4k/month EUR. Up to 3 clients, NOT Fintrix..."></textarea>
+    </div>
+    <div>
+      <label for="email">Follow-up email</label>
+      <textarea id="email" placeholder="Hi Lotte, thanks for the call today..."></textarea>
+    </div>
+  </div>
+
+  <div class="row">
+    <div>
+      <label for="date">Call date</label>
+      <input id="date" type="date">
+    </div>
+    <button id="run">Check the email</button>
+    <button id="example" class="secondary">Load an example</button>
+  </div>
+
+  <section id="result" aria-live="polite"></section>
+
+  <footer>
+    Open source: every rule is readable in <a href="checker.js">checker.js</a>. Built by Dany Degheady, Degheady Consulting.
+  </footer>
+</main>
+
+<script src="checker.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  $("date").value = new Date().toISOString().slice(0, 10);
+
+  $("example").addEventListener("click", () => {
+    $("date").value = "2026-12-01";
+    $("notes").value = "Call with Lotte, 1 Dec. Senior AE, wants min base 4k/month EUR.\nHappy for us to send to up to 3 clients. NOT Fintrix (ex-employer).\nNext: send 2 roles by Wednesday. Hiring manager at Novabank: Martin?";
+    $("email").value = "Hi Lotte,\n\nGreat speaking today. You're after a base of £4,500 a month, and I'll put you forward to our top clients.\n\nI'll send two roles by Wednesday 3 December. Martin, the hiring manager at Novabank, is keen to meet you.\n\nBest, Dany";
+  });
+
+  $("run").addEventListener("click", () => {
+    const r = FollowupChecker.check({ notes: $("notes").value, email: $("email").value, callDate: $("date").value });
+    const box = $("result");
+    box.style.display = "block";
+    box.innerHTML = "";
+    const score = document.createElement("div");
+    score.className = "score";
+    score.textContent = r.score + " / 100";
+    box.appendChild(score);
+    if (!r.flags.length) {
+      const p = document.createElement("p");
+      p.className = "clean";
+      p.textContent = "Nothing flagged. Every number, currency, name and date in the email is backed by the notes.";
+      box.appendChild(p);
+      return;
+    }
+    const ul = document.createElement("ul");
+    ul.className = "flags";
+    for (const f of r.flags) {
+      const li = document.createElement("li");
+      li.className = f.severity;
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = f.severity;
+      li.appendChild(tag);
+      li.appendChild(document.createTextNode(f.message));
+      ul.appendChild(li);
+    }
+    box.appendChild(ul);
+  });
+</script>
+</body>
+</html>
