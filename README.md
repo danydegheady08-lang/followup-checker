@@ -12,6 +12,7 @@ It is built for recruiters and anyone else who writes a follow-up after every ca
 | Unstated currency | Notes say `60k`, email says `£60,000` |
 | Wrong weekday | Email says `Wednesday 3 December` (3 Dec 2026 is a Thursday) |
 | Unknown addressee | Email opens `Hi Sander,` but nobody called Sander is in the notes |
+| Exclusion broken | Notes say `NOT Fintrix`, email says `I'll start with Fintrix` |
 | Guess stated as fact | Notes say `Martin?`, email says `Martin will interview you` |
 | No next step | No question, date or time in the email |
 | Too long | Over 200 words |
@@ -43,7 +44,7 @@ The follow-up after a call is where details go wrong: a currency nobody said, a 
 ## Roadmap
 
 - [ ] Relative dates: "by Wednesday" in the notes resolved against the call date and checked against the email
-- [ ] Exclusions: "NOT Fintrix" in the notes must not appear positively in the email
+- [x] Exclusions: "NOT Fintrix" in the notes must not appear positively in the email
 - [ ] Names in the body, not just the greeting
 - [ ] Phone numbers and email addresses that differ from the notes
 - [ ] Highlight the flagged words inside the email

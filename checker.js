@@ -17,6 +17,8 @@
   const HEDGE = /\b(confirm|check|correct|right\?|is that right|can you let me know|could you let me know)\b/i;
   const GREETING = /^\s*(?:hi|hello|hey|dear|good (?:morning|afternoon|evening))\b[ \t]*([^\n,!:]*)/im;
   const EM_DASH = "\u2014";
+  const EXCLUDE = /\b(?:not|NOT|Not|no|never|avoid|Avoid|exclude|Exclude|excluding|except|Except)\s+([A-Z][A-Za-z0-9&'-]*(?:\s+[A-Z][A-Za-z0-9&'-]*)*)/g;
+  const NEGATION = /\b(?:not|no|never|except|excluding|exclude|avoid|apart from|other than|outside of|won't|will not|leave out|leaving out|skip)\b/i;
 
   /** Numbers as plain values: '4k' -> 4000, '1.5m' -> 1500000, '£60,000' -> 60000, '150-170k' -> 150000 and 170000. */
   function numbers(text) {
@@ -80,6 +82,15 @@
     return out;
   }
 
+  /** Names the notes rule out: 'NOT Fintrix', 'no Acme Ltd', 'avoid Novabank'. */
+  function exclusions(notes) {
+    const out = new Set();
+    let m;
+    EXCLUDE.lastIndex = 0;
+    while ((m = EXCLUDE.exec(notes))) out.add(m[1].trim());
+    return [...out];
+  }
+
   function sentences(text) {
     return text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
   }
@@ -137,12 +148,23 @@
       }
     }
 
-    // 6. A next step: a question, a date, or a time.
+    // 6. A name the notes rule out ('NOT Fintrix') written without a negation in the email.
+    for (const name of exclusions(notes)) {
+      const re = new RegExp(`\\b${escape(name)}\\b`, "i");
+      for (const sent of sentences(email)) {
+        const m = re.exec(sent);
+        if (m && !NEGATION.test(sent.slice(0, m.index))) {
+          add("error", "exclusion-broken", `The notes rule out ${name}, but the email mentions it without saying so: "${sent}"`);
+        }
+      }
+    }
+
+    // 7. A next step: a question, a date, or a time.
     if (!/\?/.test(email) && !datedMentions(email, call).length && !/\b(tomorrow|monday|tuesday|wednesday|thursday|friday|next week|\d{1,2}(:\d{2})?\s?(am|pm))\b/i.test(email)) {
       add("warning", "no-next-step", "No question, date or time: the reader does not know what happens next.");
     }
 
-    // 7. Style.
+    // 8. Style.
     const words = email.trim().split(/\s+/).length;
     if (words > 200) add("warning", "long", `${words} words. Most people read follow-ups on a phone: aim for under 150.`);
     if (email.includes(EM_DASH)) add("info", "em-dash", "Contains an em dash.");
@@ -160,7 +182,7 @@
     return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
 
-  const api = { check, numbers, currencies, datedMentions, guesses };
+  const api = { check, numbers, currencies, datedMentions, guesses, exclusions };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.FollowupChecker = api;
 })(typeof window !== "undefined" ? window : globalThis);
