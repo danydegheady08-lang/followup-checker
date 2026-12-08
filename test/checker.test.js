@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { check, numbers, currencies, datedMentions, guesses, exclusions } = require("../checker.js");
+const { check, numbers, currencies, datedMentions, guesses, exclusions, bodyNames } = require("../checker.js");
 
 const NOTES = `Call with Lotte, 1 Dec. Senior AE, wants min base 4k/month EUR.
 Happy for us to send to up to 3 clients. NOT Fintrix (ex-employer).
@@ -106,4 +106,21 @@ test("an excluded company named with a negation is not flagged", () => {
     const r = check({ notes: NOTES, email: GOOD.replace("not Fintrix", phrase), callDate: "2026-12-01" });
     assert.ok(!ids(r).includes("exclusion-broken"), phrase);
   }
+});
+
+test("names in the body are read from cues", () => {
+  assert.deepStrictEqual(bodyNames("Hi Lotte,\nI spoke to Sander and Mrs Hughes. Martin will call you."), ["Sander", "Hughes", "Martin"]);
+  assert.deepStrictEqual(bodyNames("Hi Lotte,\nSee you on Monday. Thanks for the call."), []);
+});
+
+test("a person in the body who is not in the notes is flagged", () => {
+  const email = GOOD.replace("I'll send two roles", "I've spoken to Sander, and I'll send two roles");
+  const r = check({ notes: NOTES, email, callDate: "2026-12-01" });
+  assert.ok(ids(r).includes("unknown-name"));
+});
+
+test("a person in the body who is in the notes is not flagged", () => {
+  const email = GOOD.replace("I'll send two roles", "I'll speak to Martin, and I'll send two roles");
+  const r = check({ notes: NOTES, email, callDate: "2026-12-01" });
+  assert.ok(!ids(r).includes("unknown-name"));
 });

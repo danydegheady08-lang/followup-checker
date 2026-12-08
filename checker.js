@@ -18,6 +18,8 @@
   const GREETING = /^\s*(?:hi|hello|hey|dear|good (?:morning|afternoon|evening))\b[ \t]*([^\n,!:]*)/im;
   const EM_DASH = "\u2014";
   const EXCLUDE = /\b(?:not|NOT|Not|no|never|avoid|Avoid|exclude|Exclude|excluding|except|Except)\s+([A-Z][A-Za-z0-9&'-]*(?:\s+[A-Z][A-Za-z0-9&'-]*)*)/g;
+  const NAME_CUE = /\b(?:Mr|Mrs|Ms|Miss|Dr)\.?\s+([A-Z][a-z]+)|\b(?:with|to|from|ask for|speak to|spoke to|spoken to|contact|meet|met)\s+([A-Z][a-z]+)\b|\b([A-Z][a-z]+)\s+(?:will|said|mentioned|confirmed|asked|is happy|is looking)\b/g;
+  const NOT_NAMES = new Set(["I", "We", "You", "They", "He", "She", "It", "The", "This", "That", "Our", "Your", "My", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "Thanks", "Thank", "Best", "Hi", "Hello", "Dear", "Christmas", "Easter"]);
   const NEGATION = /\b(?:not|no|never|except|excluding|exclude|avoid|apart from|other than|outside of|won't|will not|leave out|leaving out|skip)\b/i;
 
   /** Numbers as plain values: '4k' -> 4000, '1.5m' -> 1500000, '£60,000' -> 60000, '150-170k' -> 150000 and 170000. */
@@ -82,6 +84,19 @@
     return out;
   }
 
+  /** Names the email puts in the body: 'Mrs Hughes', 'speak to Martin', 'Sander will'. */
+  function bodyNames(email) {
+    const body = email.replace(GREETING, "");
+    const out = new Set();
+    let m;
+    NAME_CUE.lastIndex = 0;
+    while ((m = NAME_CUE.exec(body))) {
+      const n = m[1] || m[2] || m[3];
+      if (n && !NOT_NAMES.has(n)) out.add(n);
+    }
+    return [...out];
+  }
+
   /** Names the notes rule out: 'NOT Fintrix', 'no Acme Ltd', 'avoid Novabank'. */
   function exclusions(notes) {
     const out = new Set();
@@ -139,6 +154,13 @@
       }
     }
 
+    // 4b. A person named in the body that the notes never mention.
+    for (const name of bodyNames(email)) {
+      if (!new RegExp(`\\b${escape(name)}\\b`, "i").test(notes)) {
+        add("error", "unknown-name", `The email mentions ${name}, who is not in the notes.`);
+      }
+    }
+
     // 5. A guess in the notes ('Martin?') stated as a fact in the email.
     for (const guess of guesses(notes)) {
       for (const s of sentences(email)) {
@@ -182,7 +204,7 @@
     return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
 
-  const api = { check, numbers, currencies, datedMentions, guesses, exclusions };
+  const api = { check, numbers, currencies, datedMentions, guesses, exclusions, bodyNames };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.FollowupChecker = api;
 })(typeof window !== "undefined" ? window : globalThis);
